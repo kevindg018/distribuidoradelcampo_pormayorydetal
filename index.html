@@ -574,7 +574,10 @@
 
                     <!-- Formulario y Tabla -->
                     <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 lg:col-span-2 flex flex-col h-full">
-                        <h3 class="font-bold text-lg mb-4 text-amber-500 border-b border-slate-700 pb-2">Inventario General</h3>
+                        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4 border-b border-slate-700 pb-2">
+                            <h3 class="font-bold text-lg text-amber-500">Inventario General</h3>
+                            <input type="text" id="products-search-by-name" placeholder="Buscar producto por nombre..." class="w-full md:w-72 rounded px-3 py-2 text-sm bg-slate-900 border border-slate-600">
+                        </div>
                         
                         <form id="product-form" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6 bg-slate-900 p-4 rounded-lg border border-slate-700">
                             <div class="md:col-span-2">
@@ -699,6 +702,7 @@
             const prodCatSelect = document.getElementById('prod-cat');
             const prodMeasureSelect = document.getElementById('prod-measure');
             const prodTable = document.getElementById('prod-table-body');
+            const productNameSearchInput = document.getElementById('products-search-by-name');
 
             if(!catList) return;
 
@@ -708,7 +712,13 @@
             prodCatSelect.innerHTML = '<option value="">Categoría...</option>' + db.categories.map(c => `<option value="${c}">${c}</option>`).join('');
             prodMeasureSelect.innerHTML = '<option value="">Medida...</option>' + db.measures.map(m => `<option value="${m}">${m}</option>`).join('');
 
-            prodTable.innerHTML = db.products.slice().reverse().map(p => `
+            const productNameQuery = normalizeText(productNameSearchInput?.value?.trim() || '');
+            const filteredProducts = db.products
+                .filter((p) => !productNameQuery || normalizeText((p.name || '').trim()).includes(productNameQuery))
+                .slice()
+                .reverse();
+
+            prodTable.innerHTML = filteredProducts.map(p => `
                 <tr class="hover:bg-slate-700/50 transition">
                     <td class="p-3">
                         <div class="font-bold text-white">${p.name}</div>
@@ -735,6 +745,11 @@
             const productCodeSearch = document.getElementById('product-code-search');
             if (productCodeSearch) {
                 renderProductCodeSearchResults(productCodeSearch.value);
+            }
+
+            if (productNameSearchInput && !productNameSearchInput.dataset.bound) {
+                productNameSearchInput.addEventListener('input', refreshProductConfigUI);
+                productNameSearchInput.dataset.bound = 'true';
             }
         }
 
@@ -2040,6 +2055,10 @@
             container.innerHTML = `
                 <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg mb-6">
                     <h3 class="font-bold text-lg mb-4 text-amber-500">Ajuste de Stock Rápido</h3>
+                    <div class="mb-3">
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Buscar producto por nombre</label>
+                        <input id="inventory-product-search" type="text" placeholder="Escribe el nombre del producto..." class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm">
+                    </div>
                     <div class="flex flex-wrap gap-4 items-end">
                         <div class="flex-1 min-w-[200px]">
                             <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Producto</label>
@@ -2116,6 +2135,27 @@
                         if (matches) visible += 1;
                     });
                 });
+            }
+
+            const inventoryProductSearchInput = document.getElementById('inventory-product-search');
+            const inventoryProductSelect = document.getElementById('inv-prod');
+            if (inventoryProductSearchInput && inventoryProductSelect) {
+                const buildInventoryProductOptions = (query = '') => {
+                    const normalizedQuery = normalizeText(query.trim());
+                    const filteredProducts = db.products.filter((p) =>
+                        !normalizedQuery || normalizeText((p.name || '').trim()).includes(normalizedQuery)
+                    );
+
+                    inventoryProductSelect.innerHTML = filteredProducts
+                        .map((p) => `<option value="${p.id}">${p.name} (${p.code || 'SIN-CODIGO'})</option>`)
+                        .join('');
+                };
+
+                inventoryProductSearchInput.addEventListener('input', () => {
+                    buildInventoryProductOptions(inventoryProductSearchInput.value);
+                });
+
+                buildInventoryProductOptions('');
             }
         }
 
